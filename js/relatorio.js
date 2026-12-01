@@ -102,8 +102,10 @@ export function dadosNfse(f, cfg) {
 export const PASSOS_NFSE = [
   'Abra <b>nfse.gov.br/EmissorNacional</b> e entre com a conta gov.br da Lenita (a mesma do MEI).',
   'Toque em <b>Emitir NFS-e</b> (emissão completa).',
-  '<b>Pessoas:</b> informe a data de competência, marque que o emitente é o prestador e, no tomador, escolha Brasil e cole o CPF, o nome, o CEP, o endereço e o e-mail.',
-  '<b>Serviço:</b> município da prestação Itu/SP; no código de tributação nacional, o portal lista os códigos ligados aos CNAEs do MEI: escolha o do CNAE indicado abaixo e cole a descrição.',
+  '<b>Pessoas – Informações gerais:</b> em “Preencher as informações IBS/CBS?” marque <b>Não</b> (MEI/Simples Nacional é dispensado em 2026). Data de competência: a indicada abaixo. Deixe “Informar série e número da DPS” desmarcado.',
+  '<b>Pessoas – Emitente:</b> “Você irá emitir esta NFS-e como” <b>Prestador/Fornecedor</b>; Município <b>Itu/SP</b>.',
+  '<b>Pessoas – Tomador:</b> escolha Brasil e cole o CPF, o nome, o CEP, o endereço e o e-mail (dados abaixo).',
+  '<b>Serviço:</b> local da prestação Itu/SP. Em <b>Código de Tributação Nacional</b>, o portal lista os códigos ligados às atividades do MEI: escolha o do CNAE indicado abaixo. Depois da primeira nota, salve o código escolhido em Ajustes para ele aparecer aqui nos próximos fechamentos. Cole a descrição.',
   '<b>Valores:</b> cole o valor do serviço. Para MEI não há retenção de tributos; confira se aparece “Optante pelo Simples Nacional – MEI”.',
   '<b>Emitir NFS-e:</b> confira o resumo, emita e baixe o PDF (DANFSe).',
   'Volte aqui, informe o número da nota e envie o e-mail com o relatório e a nota em anexo. Mande também o aviso por WhatsApp (Cláusula 7).',
