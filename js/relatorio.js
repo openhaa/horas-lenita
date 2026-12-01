@@ -88,6 +88,7 @@ export function dadosNfse(f, cfg) {
       ['Tomador – nome', c.nome],
       ['Tomador – CEP', c.cep],
       ['Tomador – endereço', c.endereco],
+      ['Tomador – telefone', c.whatsapp ? c.whatsapp.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : ''],
       ['Tomador – e-mail', c.email],
       ['Município da prestação', c.municipio || 'Itu/SP'],
       ['CNAE da atividade (Cláusula 24)', cfg.nfse.cnae || '56.20-1-01'],
@@ -104,10 +105,11 @@ export const PASSOS_NFSE = [
   'Toque em <b>Emitir NFS-e</b> (emissão completa).',
   '<b>Pessoas – Informações gerais:</b> em “Preencher as informações IBS/CBS?” marque <b>Não</b> (MEI/Simples Nacional é dispensado em 2026). Data de competência: a indicada abaixo. Deixe “Informar série e número da DPS” desmarcado.',
   '<b>Pessoas – Emitente:</b> “Você irá emitir esta NFS-e como” <b>Prestador/Fornecedor</b>; Município <b>Itu/SP</b>.',
-  '<b>Pessoas – Tomador:</b> escolha Brasil e cole o CPF, o nome, o CEP, o endereço e o e-mail (dados abaixo).',
-  '<b>Serviço:</b> local da prestação Itu/SP. Em <b>Código de Tributação Nacional</b>, o portal lista os códigos ligados às atividades do MEI: escolha o do CNAE indicado abaixo. Depois da primeira nota, salve o código escolhido em Ajustes para ele aparecer aqui nos próximos fechamentos. Cole a descrição.',
-  '<b>Valores:</b> cole o valor do serviço. Para MEI não há retenção de tributos; confira se aparece “Optante pelo Simples Nacional – MEI”.',
-  '<b>Emitir NFS-e:</b> confira o resumo, emita e baixe o PDF (DANFSe).',
+  '<b>Pessoas – Compras governamentais:</b> <b>Não</b>.',
+  '<b>Pessoas – Tomador:</b> <b>Brasil</b>. Cole o CPF e toque na lupa (o nome costuma vir sozinho; se não vier, cole). <b>Indicador Municipal</b> em branco (pessoa física). Cole telefone e e-mail. Marque <b>Informar endereço</b> e preencha CEP e endereço. Intermediário: não informar. Toque em <b>Avançar</b>.',
+  '<b>Serviço:</b> local da prestação <b>Brasil</b>, município <b>Itu/SP</b>. Em <b>Código de Tributação Nacional</b>, o portal lista os códigos ligados às atividades do MEI: escolha o do CNAE indicado abaixo (depois da primeira nota, salve o código em Ajustes para ele aparecer aqui nos próximos fechamentos). Se pedir <b>código NBS</b>, use o que o portal sugerir para esse código. Código de tributação municipal: em branco, se aparecer. Cole a <b>descrição do serviço</b>. Toque em <b>Avançar</b>.',
+  '<b>Valores:</b> cole o <b>valor do serviço</b>; descontos em branco. ISSQN: <b>operação tributável</b>, <b>sem retenção</b> (o MEI recolhe pelo DAS; confira se aparece “Optante pelo Simples Nacional – MEI”). Em tributos aproximados, se perguntar, escolha <b>não informar valor estimado</b>. Toque em <b>Avançar</b>.',
+  '<b>Emitir NFS-e:</b> confira o resumo (tomador, valor, descrição), toque em <b>Emitir</b> e baixe o PDF (DANFSe).',
   'Volte aqui, informe o número da nota e envie o e-mail com o relatório e a nota em anexo. Mande também o aviso por WhatsApp (Cláusula 7).',
 ];
 
