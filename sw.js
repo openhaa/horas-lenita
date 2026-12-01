@@ -1,6 +1,6 @@
 // Cache do "esqueleto" do site para abrir rápido e funcionar com internet fraca.
 // Os dados vêm sempre do Supabase (rede); só os arquivos do site ficam em cache.
-const VERSAO = 'horas-v5';
+const VERSAO = 'horas-v6';
 const ARQUIVOS = ['./', 'index.html', 'styles.css', 'config.js', 'manifest.webmanifest',
   'js/app.js', 'js/regras.js', 'js/dados.js', 'js/relatorio.js',
   'vendor/supabase.js', 'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',

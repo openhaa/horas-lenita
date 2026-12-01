@@ -382,7 +382,7 @@ function telaFechamento(ref) {
 
 function calculoDe(ref) {
   const fx = fechamentoDe(ref);
-  if (fx) return { fx, f: fx.dados.calculo, reemb: fx.dados.reembolsos || [], cfg: fx.dados.config };
+  if (fx) return { fx, f: fx.dados.calculo, reemb: fx.dados.reembolsos || [], cfg: E.config } // cálculo congelado; dados das partes e da NFS-e sempre dos Ajustes atuais;
   const per = periodosVisiveis().find((p) => p.referencia === ref) || R.periodoDe(ref + '-01', E.config);
   const f = R.calculaFechamento(per, E.lancamentos, E.config);
   const reemb = E.despesas.filter((x) => x.data >= per.inicio && x.data <= per.fim).sort((a, b) => a.data.localeCompare(b.data));
