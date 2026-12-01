@@ -31,7 +31,7 @@ function mesclaConfig(salva) {
   const c = { ...CONFIG_PADRAO, ...(salva || {}) };
   c.contratada = { ...CONFIG_PADRAO.contratada, ...(salva?.contratada || {}) };
   c.contratante = { ...CONFIG_PADRAO.contratante, ...(salva?.contratante || {}) };
-  c.nfse = { ...CONFIG_PADRAO.nfse, ...(salva?.nfse || {}) };
+  c.nfse = { ...CONFIG_PADRAO.nfse, ...Object.fromEntries(Object.entries(salva?.nfse || {}).filter(([k, v]) => v !== '' || k === 'descricaoModelo')) };
   return c;
 }
 

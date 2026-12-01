@@ -574,7 +574,8 @@ function telaAjustes() {
     </section>
     <section class="cartao pilha"><h2>NFS-e</h2>
       <div class="grade-2">${campo('CNAE', 'n_cnae', c.nfse.cnae)}
-        ${campo('Código de tributação nacional', 'n_codigo', c.nfse.codigoTributacao, 'text', 'placeholder="ex.: 6 dígitos do portal"')}</div>
+        ${campo('Código de tributação nacional', 'n_codigo', c.nfse.codigoTributacao)}</div>
+      <div class="grade-2">${campo('Item da NBS', 'n_nbs', c.nfse.nbs)}${campo('Indicador da operação', 'n_ind', c.nfse.indicadorOperacao)}</div>
       <label class="campo"><span>Descrição padrão (opcional)</span><textarea name="n_desc" placeholder="Deixe vazio para usar o texto automático. Pode usar {inicio}, {fim}, {horas} e {valor}.">${esc(c.nfse.descricaoModelo)}</textarea></label>
     </section>
     <button class="btn primario largo" style="margin-bottom:14px">Salvar ajustes</button>
@@ -603,7 +604,7 @@ ligar.ajustes = () => {
     if (v.reajusteData && numBR(v.reajusteValor) > 0) c.reajustes.push({ aPartirDe: v.reajusteData, valorHora: numBR(v.reajusteValor) });
     c.contratada = { ...c.contratada, nome: v.k_nome, cnpj: v.k_cnpj, cpf: v.k_cpf, pix: v.k_pix, email: v.k_email };
     c.contratante = { ...c.contratante, nome: v.t_nome, cpf: v.t_cpf, cep: v.t_cep, endereco: v.t_endereco, email: v.t_email, whatsapp: v.t_whatsapp, municipio: v.t_municipio };
-    c.nfse = { cnae: v.n_cnae, codigoTributacao: v.n_codigo, descricaoModelo: v.n_desc };
+    c.nfse = { cnae: v.n_cnae, codigoTributacao: v.n_codigo, nbs: v.n_nbs, indicadorOperacao: v.n_ind, descricaoModelo: v.n_desc };
     await tenta(async () => { await D.salvarConfig(c); await recarregar(); render(); }, 'Ajustes salvos');
   };
   $('#arqXlsx').onchange = (e) => importarPlanilha(e.target.files[0]);

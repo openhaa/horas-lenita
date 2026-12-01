@@ -11,7 +11,7 @@ export const CONFIG_PADRAO = {
   reajustes: [],                  // [{ aPartirDe: 'AAAA-MM-DD', valorHora: 60.12 }] (Cláusula 5)
   contratada: { nome: '', cnpj: '', cpf: '', email: '', pix: '', endereco: '' },
   contratante: { nome: '', cpf: '', email: '', whatsapp: '', endereco: '', cep: '', municipio: 'Itu/SP' },
-  nfse: { cnae: '56.20-1-01', codigoTributacao: '', descricaoModelo: '' }, // CNAE: Cláusula 24
+  nfse: { cnae: '56.20-1-01', codigoTributacao: '17.11.02', nbs: '1.0301.39.00 (103013900)', indicadorOperacao: '030102', descricaoModelo: '' }, // CNAE: Cláusula 24
 };
 
 // ---------- horas ----------
