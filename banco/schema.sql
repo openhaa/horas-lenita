@@ -71,6 +71,11 @@ begin
   end loop;
 end $$;
 
+-- Permissões da API para usuários logados (projetos novos não dão isso por padrão).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on lancamentos, despesas, fechamentos, configuracao to authenticated;
+grant execute on function eh_membro() to authenticated;
+
 -- Trava no banco: não deixa alterar horas de um período já fechado.
 create or replace function bloqueia_periodo_fechado() returns trigger
 language plpgsql as $$
