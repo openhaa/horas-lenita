@@ -212,3 +212,9 @@ dialog .acoes .esq { margin-right: auto; }
 .vazio { text-align: center; padding: 28px 8px; color: var(--texto-3); }
 hr.sep { border: 0; border-top: 1px solid var(--borda); margin: 16px 0; }
 details > summary { cursor: pointer; color: var(--texto-2); }
+
+.pino svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; color: var(--lilas); }
+details.locs { background: var(--fundo-2); border: 1px solid var(--borda); border-radius: 12px; padding: 10px 12px; font-size: .875rem; }
+details.locs summary svg { width: 16px; height: 16px; vertical-align: -3px; color: var(--lilas); }
+details.locs ul { margin: 8px 0 0; padding-left: 18px; }
+details.locs li { margin-bottom: 6px; }

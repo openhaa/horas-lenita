@@ -89,3 +89,6 @@ end $$;
 drop trigger if exists trava_lancamentos on lancamentos;
 create trigger trava_lancamentos before insert or update or delete on lancamentos
   for each row execute function bloqueia_periodo_fechado();
+
+-- Localização (GPS) de cada registro: { entrada: {lat, lng, precisao, endereco, distancia_m, em}, saida: {...}, ... }
+alter table lancamentos add column if not exists localizacoes jsonb not null default '{}'::jsonb;

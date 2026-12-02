@@ -18,6 +18,7 @@ const ICONES = {
   fechamento: ic('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 14l2 2 4-4"/>'),
   ajustes: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   mais: ic('<path d="M12 5v14M5 12h14"/>'),
+  pino: ic('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
   copiar: ic('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
 };
 const ABAS = [['inicio', 'Início'], ['horas', 'Horas'], ['reembolsos', 'Reembolsos'], ['fechamento', 'Fechamento'], ['ajustes', 'Ajustes']];
@@ -177,19 +178,66 @@ ligar.inicio = () => {
   ligarEditar();
 };
 
+// ---------- localização (GPS) ----------
+const EVENTOS = [['entrada', 'Entrada'], ['intervalo_inicio', 'Início do intervalo'], ['intervalo_fim', 'Fim do intervalo'], ['saida', 'Saída']];
+function obterPosicao(timeout = 12000) {
+  return new Promise((ok) => {
+    if (!navigator.geolocation) return ok({ erro: 'GPS indisponível neste aparelho' });
+    navigator.geolocation.getCurrentPosition(
+      (p) => ok({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), precisao: Math.round(p.coords.accuracy) }),
+      (e) => ok({ erro: e.code === 1 ? 'permissão de localização negada' : e.code === 3 ? 'GPS demorou para responder' : 'sem sinal de GPS' }),
+      { enableHighAccuracy: true, timeout, maximumAge: 0 });
+  });
+}
+async function enderecoDe(lat, lng) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&accept-language=pt-BR`, { signal: ctl.signal });
+    const j = await r.json(); const a = j.address || {};
+    const rua = [a.road, a.house_number].filter(Boolean).join(', ');
+    return [rua, a.suburb || a.neighbourhood || a.quarter, a.city || a.town || a.village || a.municipality].filter(Boolean).join(' – ') || j.display_name || null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+async function capturarLocal() {
+  const pos = await obterPosicao();
+  if (pos.erro) return { erro: pos.erro, em: new Date().toISOString() };
+  const loc = { ...pos, em: new Date().toISOString() };
+  loc.endereco = await enderecoDe(pos.lat, pos.lng);
+  if (E.config.localPrincipal) loc.distancia_m = R.distanciaM(E.config.localPrincipal, pos);
+  return loc;
+}
+const mapaUrl = (l) => `https://maps.apple.com/?ll=${l.lat},${l.lng}&q=${encodeURIComponent('Registro de ponto')}`;
+function resumoLocal(loc) {
+  if (!loc) return '';
+  if (loc.erro) return `sem localização (${loc.erro})`;
+  const raio = E.config.raioLocalM || 300;
+  const onde = loc.distancia_m == null ? (loc.endereco || `${loc.lat}, ${loc.lng}`)
+    : loc.distancia_m <= raio + Math.min(loc.precisao || 0, 500) ? 'no local principal' : `a ${R.distanciaTexto(loc.distancia_m)} do local principal`;
+  return onde;
+}
+
 async function ponto(acao) {
   const hoje = R.hojeLocal(), agora = R.agoraHHMM();
   const abertos = lancsAbertos();
   const aberto = abertos.find((l) => l.data === hoje) || abertos.at(-1);
   if (acao === 'iniciar' && periodoFechado(hoje)) return aviso('O período de hoje já foi fechado. Reabra-o em Fechamento.', true);
-  const mudancas = {
-    iniciar: () => ({ data: hoje, entrada: agora, local: 'principal' }),
-    pausar: () => ({ id: aberto.id, intervalo_inicio: agora }),
-    voltar: () => ({ id: aberto.id, intervalo_fim: agora }),
-    encerrar: () => ({ id: aberto.id, saida: agora }),
-  };
+  const campo = { iniciar: 'entrada', pausar: 'intervalo_inicio', voltar: 'intervalo_fim', encerrar: 'saida' }[acao];
+  app.querySelectorAll('[data-ponto]').forEach((b) => { b.disabled = true; });
+  aviso(`${campo === 'entrada' ? 'Entrada' : campo === 'saida' ? 'Saída' : 'Intervalo'} às ${agora} · buscando localização…`);
+  const loc = await capturarLocal();
+  const reg = acao === 'iniciar' ? { data: hoje, entrada: agora, local: 'principal' } : { id: aberto.id, [campo]: agora };
+  reg.localizacoes = { ...(aberto && acao !== 'iniciar' ? aberto.localizacoes || {} : {}), [campo]: loc };
+  const raio = E.config.raioLocalM || 300;
+  if (acao === 'iniciar' && loc.distancia_m != null && loc.precisao <= 200 && loc.distancia_m > raio + 500) reg.local = 'outro';
   const msgs = { iniciar: `Entrada às ${agora}`, pausar: `Intervalo às ${agora}`, voltar: `Volta às ${agora}`, encerrar: `Saída às ${agora}. Bom descanso!` };
-  await tenta(async () => { await D.salvar('lancamentos', mudancas[acao]()); await recarregar(); render(); }, msgs[acao]);
+  const sufixo = loc.erro ? ` · sem localização (${loc.erro})` : reg.local === 'outro' ? ' · fora do local principal: marcado como outro endereço' : ` · ${resumoLocal(loc)}`;
+  await tenta(async () => {
+    try { await D.salvar('lancamentos', reg); } catch (e) {
+      if (!/localizacoes/i.test(e.message)) throw e;
+      delete reg.localizacoes; await D.salvar('lancamentos', reg); // banco ainda sem a coluna nova
+    }
+    await recarregar(); render();
+  }, msgs[acao] + sufixo);
 }
 
 // ======================================================================
@@ -223,10 +271,22 @@ function itemLanc(l) {
   const temInt = l.intervalo_inicio && l.intervalo_fim && l.intervalo_inicio !== l.intervalo_fim;
   const det = [temInt ? `intervalo ${l.intervalo_inicio}–${l.intervalo_fim}` : (l.intervalo_inicio && !l.intervalo_fim ? 'em intervalo' : 'sem intervalo'),
     l.local === 'outro' ? 'outro endereço' : '', l.obs].filter(Boolean).join(' · ');
+  const locE = l.localizacoes?.entrada;
+  const pino = locE && !locE.erro ? `<span class="pino" title="${esc(resumoLocal(locE))}">${ICONES.pino}</span>` : '';
   return `<li class="clicavel" data-editar="${l.id}">
     <div class="dia"><b>${l.data.slice(8, 10)}</b><small>${R.diaSemana(l.data).slice(0, 3)}</small></div>
-    <div class="det"><div class="h">${l.entrada} – ${l.saida || '<span class="selo alerta">em andamento</span>'}</div><div class="o">${esc(det)}</div></div>
+    <div class="det"><div class="h">${l.entrada} – ${l.saida || '<span class="selo alerta">em andamento</span>'}</div><div class="o">${pino}${esc(det)}</div></div>
     <div class="tot">${l.saida ? R.minParaHHMM(R.minutosDoLancamento(l)) : '—'}</div></li>`;
+}
+function blocoLocalizacoes(l) {
+  const locs = l.localizacoes || {};
+  const itens = EVENTOS.filter(([k]) => locs[k]).map(([k, nome]) => {
+    const x = locs[k];
+    if (x.erro) return `<li><b>${nome}</b> (${esc(l[k] || '')}): <span class="fraco">sem localização, ${esc(x.erro)}</span></li>`;
+    return `<li><b>${nome}</b> (${esc(l[k] || '')}): ${esc(x.endereco || `${x.lat}, ${x.lng}`)}
+      <span class="fraco">· ${esc(resumoLocal(x))} · precisão ${x.precisao} m</span> · <a href="${mapaUrl(x)}" target="_blank" rel="noopener">ver no mapa</a></li>`;
+  });
+  return itens.length ? `<details class="locs"><summary>${ICONES.pino} Localização registrada</summary><ul>${itens.join('')}</ul></details>` : '';
 }
 function ligarEditar() {
   app.querySelectorAll('[data-editar]').forEach((el) => el.onclick = (e) => {
@@ -264,6 +324,7 @@ function formLancamento(l) {
       </div>
       <label class="campo"><span>Observação (opcional)</span><input type="text" name="obs" value="${esc(l.obs || '')}" placeholder="Ex.: jantar de aniversário"></label>
       <div class="linha"><span class="mudo">Total do dia</span><b class="num" id="totalDia">—</b></div>
+      ${blocoLocalizacoes(l)}
       <div class="acoes">
         ${novo ? '' : '<button type="button" class="btn perigo fantasma esq" id="excluir">Excluir</button>'}
         <button type="button" class="btn fantasma" id="cancelar">Cancelar</button>
@@ -560,6 +621,12 @@ function telaAjustes() {
           ${campo('Novo valor da hora', 'reajusteValor', c.reajustes?.at(-1)?.valorHora ? String(c.reajustes.at(-1).valorHora).replace('.', ',') : '', 'text', 'inputmode="decimal"')}</div>
       </details>
     </section>
+    <section class="cartao pilha"><h2>Local principal (Cláusula 9)</h2>
+      <p class="fraco" style="margin:0">Usado para saber, pelo GPS, se o registro foi feito no local principal ou em outro endereço. Para gravar, toque no botão estando na casa da contratante.</p>
+      <p style="margin:0" id="lpTexto">${c.localPrincipal ? `Gravado: ${c.localPrincipal.lat}, ${c.localPrincipal.lng} · <a href="${mapaUrl(c.localPrincipal)}" target="_blank" rel="noopener">ver no mapa</a>` : '<span class="fraco">Ainda não gravado.</span>'}</p>
+      <div class="grade-2">${campo('Raio do local (metros)', 'raioLocalM', c.raioLocalM || 300, 'number')}
+        <div style="align-self:end"><button type="button" class="btn largo" id="usarLocal">${ICONES.pino} Usar localização atual</button></div></div>
+    </section>
     <section class="cartao pilha"><h2>Lenita (prestadora)</h2>
       ${campo('Nome', 'k_nome', k.nome)}
       <div class="grade-2">${campo('CNPJ (MEI)', 'k_cnpj', k.cnpj)}${campo('CPF', 'k_cpf', k.cpf)}</div>
@@ -604,8 +671,17 @@ ligar.ajustes = () => {
     if (v.reajusteData && numBR(v.reajusteValor) > 0) c.reajustes.push({ aPartirDe: v.reajusteData, valorHora: numBR(v.reajusteValor) });
     c.contratada = { ...c.contratada, nome: v.k_nome, cnpj: v.k_cnpj, cpf: v.k_cpf, pix: v.k_pix, email: v.k_email };
     c.contratante = { ...c.contratante, nome: v.t_nome, cpf: v.t_cpf, cep: v.t_cep, endereco: v.t_endereco, email: v.t_email, whatsapp: v.t_whatsapp, municipio: v.t_municipio };
+    c.raioLocalM = Number(v.raioLocalM) || 300;
     c.nfse = { cnae: v.n_cnae, codigoTributacao: v.n_codigo, nbs: v.n_nbs, indicadorOperacao: v.n_ind, descricaoModelo: v.n_desc };
     await tenta(async () => { await D.salvarConfig(c); await recarregar(); render(); }, 'Ajustes salvos');
+  };
+  $('#usarLocal').onclick = async () => {
+    aviso('Buscando localização…');
+    const pos = await obterPosicao(20000);
+    if (pos.erro) return aviso('Não foi possível: ' + pos.erro, true);
+    if (pos.precisao > 150) aviso(`Precisão baixa (${pos.precisao} m). Se puder, tente perto de uma janela.`);
+    const c = structuredClone(E.config); c.localPrincipal = { lat: pos.lat, lng: pos.lng };
+    await tenta(async () => { await D.salvarConfig(c); await recarregar(); render(); }, `Local principal gravado (precisão ${pos.precisao} m)`);
   };
   $('#arqXlsx').onchange = (e) => importarPlanilha(e.target.files[0]);
   $('#exportar').onclick = exportar;
@@ -661,7 +737,8 @@ async function exportar() {
     const X = window.XLSX, wb = X.utils.book_new();
     const lanc = [...E.lancamentos].sort((a, b) => (a.data + a.entrada).localeCompare(b.data + b.entrada)).map((l) => ({
       Data: R.dataBR(l.data), Entrada: l.entrada, 'Início intervalo': l.intervalo_inicio || '', 'Fim intervalo': l.intervalo_fim || '', Saída: l.saida || '',
-      Horas: l.saida ? R.minParaHHMM(R.minutosDoLancamento(l)) : '', 'Horas (decimal)': l.saida ? R.minParaDecimal(R.minutosDoLancamento(l)) : '', Local: l.local === 'outro' ? 'Outro endereço' : 'Principal', Observação: l.obs || '' }));
+      Horas: l.saida ? R.minParaHHMM(R.minutosDoLancamento(l)) : '', 'Horas (decimal)': l.saida ? R.minParaDecimal(R.minutosDoLancamento(l)) : '', Local: l.local === 'outro' ? 'Outro endereço' : 'Principal', Observação: l.obs || '',
+      ...Object.fromEntries(EVENTOS.map(([k, nome]) => { const x = l.localizacoes?.[k]; return [`GPS ${nome.toLowerCase()}`, !x ? '' : x.erro ? x.erro : `${x.endereco || ''} (${x.lat}, ${x.lng}; ±${x.precisao} m)`]; })) }));
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(lanc), 'Lançamentos');
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(E.despesas.map((x) => ({ Data: R.dataBR(x.data), Tipo: x.tipo, Descrição: x.descricao, Valor: Number(x.valor) }))), 'Reembolsos');
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(E.fechamentos.map((f) => ({ Período: f.referencia, Início: R.dataBR(f.inicio), Fim: R.dataBR(f.fim), Horas: R.minParaHHMM(f.minutos || 0), 'Valor da nota': Number(f.valor_nota), Situação: nomeEtapa(f.status), 'Nº NFS-e': f.nfse_numero || '', 'Pago em': R.dataBR(f.pago_em) }))), 'Fechamentos');

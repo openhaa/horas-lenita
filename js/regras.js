@@ -11,6 +11,8 @@ export const CONFIG_PADRAO = {
   reajustes: [],                  // [{ aPartirDe: 'AAAA-MM-DD', valorHora: 60.12 }] (Cláusula 5)
   contratada: { nome: '', cnpj: '', cpf: '', email: '', pix: '', endereco: '' },
   contratante: { nome: '', cpf: '', email: '', whatsapp: '', endereco: '', cep: '', municipio: 'Itu/SP' },
+  localPrincipal: null,          // { lat, lng } – casa da contratante (Cláusula 9)
+  raioLocalM: 300,
   nfse: { cnae: '56.20-1-01', codigoTributacao: '17.11.02', nbs: '1.0301.39.00 (103013900)', indicadorOperacao: '030102', descricaoModelo: '' }, // CNAE: Cláusula 24
 };
 
@@ -232,3 +234,13 @@ export function porExtenso(valor) {
   if (cent) txt += (inteiro ? ' e ' : '') + ate999(cent) + (cent === 1 ? ' centavo' : ' centavos');
   return txt || 'zero reais';
 }
+
+/** Distância em metros entre dois pontos {lat, lng}. */
+export function distanciaM(a, b) {
+  if (!a || !b) return null;
+  const rad = (x) => (x * Math.PI) / 180, R = 6371000;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+export const distanciaTexto = (m) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
