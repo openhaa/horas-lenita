@@ -125,10 +125,12 @@ function telaInicio() {
   const aberto = abertos.find((l) => l.data === hoje) || abertos.at(-1);
   const pendentesFechar = R.periodosAte(hoje, cfg).filter((p) => p.fim < hoje && !fechamentoDe(p.referencia));
 
-  let estado, botoes;
+  let estado, botoes, extras = '';
   if (!aberto) {
     estado = 'Nenhum trabalho em andamento';
     botoes = `<button class="btn primario grande" data-ponto="iniciar">Iniciar trabalho</button>`;
+    extras = `<button class="btn pequeno" id="esqueciEntrada">Esqueci de marcar a entrada</button>
+      <button class="btn pequeno fantasma" id="diaCompleto">Lançar dia completo</button>`;
   } else if (aberto.intervalo_inicio && !aberto.intervalo_fim) {
     estado = `Em intervalo desde ${aberto.intervalo_inicio} · entrada ${aberto.entrada}`;
     botoes = `<button class="btn primario grande" data-ponto="voltar">Voltar do intervalo</button>`;
@@ -148,7 +150,8 @@ function telaInicio() {
       <div class="estado">${esc(estado)}</div>
       ${outroDia}
       <div class="botoes">${botoes}</div>
-      ${aberto ? `<p class="fraco" style="margin:12px 0 0"><a href="#" data-editar="${aberto.id}">Ajustar horários</a></p>` : ''}
+      ${extras ? `<div class="botoes" style="margin-top:10px">${extras}</div>` : ''}
+      ${aberto ? `<p class="fraco" style="margin:12px 0 0"><a href="#" data-editar="${aberto.id}">Esqueceu algum horário? Ajustar horários</a></p>` : ''}
     </section>
 
     <section class="cartao">
@@ -175,6 +178,8 @@ ligar.inicio = () => {
   const r = $('#relogio');
   const t = setInterval(() => { if (!document.body.contains(r)) return clearInterval(t); r.textContent = R.agoraHHMM(); }, 15000);
   app.querySelectorAll('[data-ponto]').forEach((b) => b.onclick = () => ponto(b.dataset.ponto));
+  const ee = $('#esqueciEntrada'); if (ee) ee.onclick = esqueciEntrada;
+  const dc = $('#diaCompleto'); if (dc) dc.onclick = () => formLancamento();
   ligarEditar();
 };
 
@@ -214,6 +219,46 @@ function resumoLocal(loc) {
   const onde = loc.distancia_m == null ? (loc.endereco || `${loc.lat}, ${loc.lng}`)
     : loc.distancia_m <= raio + Math.min(loc.precisao || 0, 500) ? 'no local principal' : `a ${R.distanciaTexto(loc.distancia_m)} do local principal`;
   return onde;
+}
+
+function esqueciEntrada() {
+  const hoje = R.hojeLocal();
+  if (periodoFechado(hoje)) return aviso('O período de hoje já foi fechado. Reabra-o em Fechamento.', true);
+  abrirDialogo(`<h2>A que horas você começou?</h2>
+    <form id="fe" class="pilha">
+      <p class="fraco" style="margin:0">Informe a entrada de hoje. Se teve intervalo, informe também. Depois é só tocar em “Encerrar o dia” quando terminar (ou marque abaixo se já terminou).</p>
+      <label class="campo"><span>Entrada</span><input type="time" name="entrada" required></label>
+      <label class="linha" style="justify-content:flex-start;gap:10px"><input type="checkbox" name="temInt" style="width:22px;min-height:22px"> <span>Já tive intervalo</span></label>
+      <div class="grade-2" id="ints" hidden>
+        <label class="campo"><span>Início do intervalo</span><input type="time" name="intervalo_inicio"></label>
+        <label class="campo"><span>Fim do intervalo</span><input type="time" name="intervalo_fim"></label>
+      </div>
+      <label class="linha" style="justify-content:flex-start;gap:10px"><input type="checkbox" name="jaSaiu" style="width:22px;min-height:22px"> <span>Já terminei: encerrar agora (${R.agoraHHMM()})</span></label>
+      <div class="acoes"><button type="button" class="btn fantasma" id="cancelar">Cancelar</button><button class="btn primario">Salvar</button></div>
+    </form>`, (d) => {
+    const fm = $('#fe', d);
+    fm.temInt.onchange = () => { $('#ints', d).hidden = !fm.temInt.checked; };
+    $('#cancelar', d).onclick = fecharDialogo;
+    fm.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(fm));
+      const agora = R.agoraHHMM();
+      if (R.paraMin(v.entrada) > R.paraMin(agora)) return aviso('A entrada não pode ser depois de agora.', true);
+      if (v.temInt && (!v.intervalo_inicio || !v.intervalo_fim)) return aviso('Preencha início e fim do intervalo.', true);
+      fecharDialogo();
+      aviso('Salvando · buscando localização…');
+      const loc = await capturarLocal();
+      const reg = { data: hoje, entrada: v.entrada, local: 'principal', obs: 'entrada informada depois',
+        intervalo_inicio: v.temInt ? v.intervalo_inicio : null, intervalo_fim: v.temInt ? v.intervalo_fim : null };
+      if (v.jaSaiu) { reg.saida = agora; reg.localizacoes = { saida: loc }; }
+      await tenta(async () => {
+        try { await D.salvar('lancamentos', reg); } catch (er) {
+          if (!/localizacoes/i.test(er.message)) throw er; delete reg.localizacoes; await D.salvar('lancamentos', reg);
+        }
+        await recarregar(); render();
+      }, v.jaSaiu ? `Dia salvo: ${v.entrada} às ${agora}` : `Entrada às ${v.entrada} registrada. Toque em “Encerrar o dia” ao terminar.`);
+    };
+  });
 }
 
 async function ponto(acao) {
@@ -750,29 +795,37 @@ async function exportar() {
 // LOGIN
 // ======================================================================
 function telaLogin(msg = '') {
+  let ultimo = ''; try { ultimo = localStorage.getItem('ultimo-email') || ''; } catch { /* ok */ }
   app.innerHTML = `<div class="login"><div class="caixa">
     <img src="assets/logo-lilas.png" alt="Chef Lenita Nogueira">
     <form id="flogin" class="cartao pilha">
       <h2>Entrar</h2>
-      ${msg ? `<div class="faixa info">${msg}</div>` : ''}
-      ${campo('E-mail', 'email', localStorage.getItem('ultimo-email') || '', 'email', 'autocomplete="username" required')}
+      <div id="loginMsg">${msg ? `<div class="faixa info">${msg}</div>` : ''}</div>
+      ${campo('E-mail', 'email', ultimo, 'email', 'autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required')}
       ${campo('Senha', 'senha', '', 'password', 'autocomplete="current-password" required')}
-      <button class="btn primario largo">Entrar</button>
+      <button class="btn primario largo" id="btEntrar">Entrar</button>
       <button type="button" class="btn fantasma largo pequeno" id="esqueci">Esqueci a senha</button>
     </form></div></div>`;
+  // Mensagens aparecem dentro do formulário (no iPhone o teclado escondia o aviso de baixo).
+  const msgLogin = (t, erro = true) => { $('#loginMsg').innerHTML = `<div class="faixa ${erro ? 'alerta' : 'info'}">${esc(t)}</div>`; };
   $('#flogin').onsubmit = async (e) => {
     e.preventDefault();
+    document.activeElement?.blur();
+    const bt = $('#btEntrar'); bt.disabled = true; bt.textContent = 'Entrando…';
     const { email, senha } = Object.fromEntries(new FormData(e.target));
-    await tenta(async () => {
-      await D.entrar(email.trim(), senha);
-      try { localStorage.setItem('ultimo-email', email.trim()); } catch { /* ok */ }
+    try {
+      await D.entrar(email.trim().toLowerCase(), senha);
+      try { localStorage.setItem('ultimo-email', email.trim().toLowerCase()); } catch { /* ok */ }
       await iniciarSessao();
-    });
+    } catch (er) {
+      console.error(er); msgLogin(er.message || 'Não foi possível entrar.');
+      bt.disabled = false; bt.textContent = 'Entrar';
+    }
   };
   $('#esqueci').onclick = async () => {
-    const email = $('#flogin').email.value.trim();
-    if (!email) return aviso('Digite seu e-mail primeiro.', true);
-    await tenta(() => D.recuperarSenha(email), 'Enviamos um link para o seu e-mail');
+    const email = $('#flogin').email.value.trim().toLowerCase();
+    if (!email) return msgLogin('Digite seu e-mail primeiro.');
+    try { await D.recuperarSenha(email); msgLogin('Enviamos um link para o seu e-mail. Abra-o neste aparelho.', false); } catch (er) { msgLogin(er.message); }
   };
 }
 function formNovaSenha() {
@@ -790,13 +843,18 @@ function formNovaSenha() {
 // ======================================================================
 // PARTIDA
 // ======================================================================
+function telaErro(msg) {
+  app.innerHTML = `<div class="login"><div class="caixa cartao pilha"><h2>Não foi possível carregar</h2><p class="mudo">${esc(msg)}</p>
+    <button class="btn primario largo" id="denovo">Tentar de novo</button><button class="btn fantasma largo pequeno" id="relogar">Entrar com outra conta</button></div></div>`;
+  $('#denovo').onclick = () => location.reload();
+  $('#relogar').onclick = async () => { try { await D.sair(); } catch { /* ok */ } telaLogin(); };
+}
 async function iniciarSessao() {
-  E.usuario = await D.usuarioAtual();
+  try { E.usuario = await D.usuarioAtual(); } catch (e) { return telaErro(e.message); }
   if (!E.usuario) return telaLogin();
   try { await recarregar(); } catch (e) {
     if (/permiss/i.test(e.message)) { await D.sair(); return telaLogin(esc(e.message)); }
-    app.innerHTML = `<div class="login"><div class="caixa cartao pilha"><h2>Não foi possível carregar</h2><p class="mudo">${esc(e.message)}</p><button class="btn primario" onclick="location.reload()">Tentar de novo</button></div></div>`;
-    return;
+    return telaErro(e.message);
   }
   render();
 }

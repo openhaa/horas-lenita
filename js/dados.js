@@ -8,7 +8,9 @@ export const modoLocal = !cfgSite.supabaseUrl || !cfgSite.supabaseAnonKey;
 let sb = null;
 if (!modoLocal) {
   sb = window.supabase.createClient(cfgSite.supabaseUrl, cfgSite.supabaseAnonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    // lock simples: o lock padrão (navigator.locks) às vezes trava no iPhone quando o app
+    // instalado na Tela de Início volta do segundo plano, e o login fica "parado" sem erro.
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, lock: async (_n, _t, fn) => fn() },
   });
 }
 
@@ -36,13 +38,18 @@ function mesclaConfig(salva) {
 }
 
 // ---------- autenticação ----------
+// Nenhuma chamada fica esperando para sempre: depois do prazo vira erro visível.
+export function comPrazo(promessa, ms = 15000, msg = 'O servidor demorou para responder. Verifique a internet e tente de novo.') {
+  let t; const prazo = new Promise((_, erro) => { t = setTimeout(() => erro(new Error(msg)), ms); });
+  return Promise.race([promessa, prazo]).finally(() => clearTimeout(t));
+}
 export async function usuarioAtual() {
   if (modoLocal) return { email: 'modo local' };
-  const { data } = await sb.auth.getSession();
+  const { data } = await comPrazo(sb.auth.getSession());
   return data.session?.user || null;
 }
 export async function entrar(email, senha) {
-  const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+  const { error } = await comPrazo(sb.auth.signInWithPassword({ email, password: senha }));
   if (error) throw traduzErro(error);
 }
 export async function sair() { if (sb) await sb.auth.signOut(); }
@@ -73,12 +80,12 @@ export async function carregarTudo() {
     const d = lerLocal();
     return { lancamentos: d.lancamentos, despesas: d.despesas, fechamentos: d.fechamentos, config: mesclaConfig(d.configuracao) };
   }
-  const [l, d, f, c] = await Promise.all([
+  const [l, d, f, c] = await comPrazo(Promise.all([
     sb.from('lancamentos').select('*').order('data').order('entrada'),
     sb.from('despesas').select('*').order('data'),
     sb.from('fechamentos').select('*').order('inicio'),
     sb.from('configuracao').select('dados').eq('id', 1).maybeSingle(),
-  ]);
+  ]));
   for (const r of [l, d, f, c]) if (r.error) throw traduzErro(r.error);
   const limpa = (x) => ({ ...x, entrada: x.entrada?.slice(0, 5), saida: x.saida?.slice(0, 5) || null,
     intervalo_inicio: x.intervalo_inicio?.slice(0, 5) || null, intervalo_fim: x.intervalo_fim?.slice(0, 5) || null });
