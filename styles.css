@@ -218,3 +218,5 @@ details.locs { background: var(--fundo-2); border: 1px solid var(--borda); borde
 details.locs summary svg { width: 16px; height: 16px; vertical-align: -3px; color: var(--lilas); }
 details.locs ul { margin: 8px 0 0; padding-left: 18px; }
 details.locs li { margin-bottom: 6px; }
+.btn.destacado { background: var(--lilas); border-color: var(--lilas); color: #2b1838; }
+.btn.destacado:hover { background: #d8bff0; }

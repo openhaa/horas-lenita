@@ -129,7 +129,7 @@ function telaInicio() {
   if (!aberto) {
     estado = 'Nenhum trabalho em andamento';
     botoes = `<button class="btn primario grande" data-ponto="iniciar">Iniciar trabalho</button>`;
-    extras = `<button class="btn pequeno" id="esqueciEntrada">Esqueci de marcar a entrada</button>
+    extras = `<button class="btn pequeno destacado" id="esqueciEntrada">Esqueci de marcar a entrada</button>
       <button class="btn pequeno fantasma" id="diaCompleto">Lançar dia completo</button>`;
   } else if (aberto.intervalo_inicio && !aberto.intervalo_fim) {
     estado = `Em intervalo desde ${aberto.intervalo_inicio} · entrada ${aberto.entrada}`;
